@@ -32,7 +32,8 @@ RestrictSUIDSGID=yes
 RestrictRealtime=yes
 RestrictNamespaces=yes
 LockPersonality=yes
-MemoryDenyWriteExecute=yes
+# Sin MemoryDenyWriteExecute: go2rtc (que hereda estas opciones) se queda colgado al arrancar con ella y nunca
+# abre su socket. Comprobado con go2rtc 1.9.15 el 25-dic-2026.
 RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 CapabilityBoundingSet=
 AmbientCapabilities=

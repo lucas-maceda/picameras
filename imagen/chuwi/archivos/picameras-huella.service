@@ -1,0 +1,11 @@
+[Unit]
+Description=PiCameras: huella pública del certificado para la pantalla
+After=picameras.service
+Wants=picameras.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/picameras-huella
+
+[Install]
+WantedBy=multi-user.target

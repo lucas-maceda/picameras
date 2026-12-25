@@ -1,0 +1,17 @@
+#!/bin/sh
+# Calcula la huella SPKI (SHA-256 de la clave pública) del certificado propio de PiCameras y la deja en
+# /run/picameras-huella/spki. El quiosco se la pasa a Chromium para confiar en ese certificado y en ningún otro.
+# Solo sale la parte pública: la clave privada no se toca.
+set -eu
+CERT=/var/lib/picameras/tls/cert.pem
+OUT=/run/picameras-huella
+i=0
+while [ ! -s "$CERT" ] && [ "$i" -lt 120 ]; do sleep 1; i=$((i + 1)); done
+[ -s "$CERT" ] || { echo "No aparece $CERT: ¿está en marcha picameras.service?" >&2; exit 1; }
+install -d -m 755 "$OUT"
+openssl x509 -in "$CERT" -pubkey -noout |
+  openssl pkey -pubin -outform der |
+  openssl dgst -sha256 -binary |
+  base64 > "$OUT/spki.tmp"
+chmod 644 "$OUT/spki.tmp"
+mv "$OUT/spki.tmp" "$OUT/spki"

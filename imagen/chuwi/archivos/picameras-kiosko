@@ -1,0 +1,31 @@
+#!/bin/bash
+# Lo lanza cage en la pantalla de la tableta: gira el panel si hace falta y abre el mosaico en Chromium.
+set -u
+URL=https://localhost:8443
+ROTACION=normal
+# shellcheck source=/dev/null
+[ -r /etc/picameras/kiosko.conf ] && . /etc/picameras/kiosko.conf
+
+if [ "$ROTACION" != normal ]; then
+  for salida in $(wlr-randr | awk '/^[^ ]/ {print $1}'); do
+    wlr-randr --output "$salida" --transform "$ROTACION" || true
+  done
+fi
+
+# Espera a que PiCameras responda y a que esté su huella (en el primer arranque crea el certificado).
+for _ in $(seq 120); do
+  [ -s /run/picameras-huella/spki ] && (exec 3<>/dev/tcp/127.0.0.1/8443) 2>/dev/null && break
+  sleep 1
+done
+SPKI=$(cat /run/picameras-huella/spki 2>/dev/null || true)
+
+# --ignore-certificate-errors-spki-list confía solo en el certificado con esa clave pública (el de esta
+# instalación); Chromium exige --user-data-dir para aceptarlo.
+exec chromium \
+  --kiosk --ozone-platform=wayland \
+  --no-first-run --noerrdialogs --disable-session-crashed-bubble --disable-features=Translate \
+  --password-store=basic \
+  --user-data-dir="$HOME/.config/chromium-kiosko" \
+  ${SPKI:+--ignore-certificate-errors-spki-list="$SPKI"} \
+  --enable-features=AcceleratedVideoDecodeLinuxGL \
+  "$URL"

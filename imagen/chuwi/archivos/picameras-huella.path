@@ -1,0 +1,9 @@
+[Unit]
+Description=PiCameras: vuelve a calcular la huella si cambia el certificado
+
+[Path]
+PathChanged=/var/lib/picameras/tls/cert.pem
+Unit=picameras-huella.service
+
+[Install]
+WantedBy=multi-user.target

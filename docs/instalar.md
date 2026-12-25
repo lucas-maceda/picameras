@@ -50,6 +50,11 @@ sudo journalctl -u picameras -n 30 --no-pager
 Abre la dirección desde el navegador de cualquier equipo de la red (`https://<ip-de-la-pi>:8443`), comprueba la
 huella del certificado y crea tu usuario con el código.
 
+## Tableta x86 (Chuwi Hi10 y parecidas)
+
+Hay un USB de instalación que deja la tableta con Debian 13, PiCameras como servicio y la pantalla en modo quiosco
+con el mosaico. Borra el disco entero. Cómo construirlo e instalarlo: [imagen/chuwi/README.md](../imagen/chuwi/README.md).
+
 ## Windows
 
 ```powershell

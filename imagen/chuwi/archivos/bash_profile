@@ -1,0 +1,4 @@
+# Al entrar solo en la pantalla (tty1), arranca el quiosco. cage -s deja cambiar de consola con Ctrl+Alt+F2.
+if [ "$(tty)" = /dev/tty1 ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  exec cage -s -- /usr/local/bin/picameras-kiosko
+fi

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Enseña la dirección, la huella del certificado y el código de configuración inicial de PiCameras.
+#   sudo picameras-codigo
+set -eu
+if [ "$(id -u)" -ne 0 ]; then exec sudo "$0" "$@"; fi
+journalctl -u picameras -b --no-pager -o cat | grep -v -e "level=INFO" | tail -n 30
+echo "Direcciones de esta tableta: $(hostname -I)  →  https://<una de ellas>:8443"
+if [ -f /var/lib/picameras/setup-code.txt ]; then
+  echo "Código de configuración: $(cat /var/lib/picameras/setup-code.txt)"
+else
+  echo "Ya hay un usuario creado. Si olvidaste la contraseña, mira «Olvidé la contraseña» en docs/instalar.md."
+fi
