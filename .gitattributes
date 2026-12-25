@@ -3,3 +3,4 @@
 *.service text eol=lf
 *.go text eol=lf
 .githooks/* text eol=lf
+imagen/** text eol=lf
