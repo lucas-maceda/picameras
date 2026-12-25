@@ -117,7 +117,11 @@ input, select {
   padding: 18px 10px 8px; font-size: 14px; font-weight: 550; color: #fff;
   background: linear-gradient(transparent, rgba(0,0,0,.7));
   pointer-events: none;
+  display: flex; gap: 12px; align-items: baseline; justify-content: space-between;
 }
+.tile-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile-sd { flex: none; font-size: 13px; font-weight: 450; color: #d5dcdf; font-variant-numeric: tabular-nums; }
+.tile-sd.low { color: #f3bd62; }
 .cam-status {
   position: absolute; inset: 0; display: grid; place-items: center;
   color: #c3ccd1; font-size: 13px; pointer-events: none; text-align: center; padding: 16px;
@@ -142,7 +146,36 @@ input, select {
 }
 .viewer-bar .title { font-weight: 600; margin-right: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .viewer-bar .btn { background: #1a2024; color: #e8ecee; border-color: #2c3439; }
-.viewer-stage { position: relative; flex: 1; }
+.viewer-body { flex: 1; min-height: 0; display: flex; }
+.viewer-stage { position: relative; flex: 1; min-width: 0; min-height: 0; }
+
+/* Mandos: al lado del vídeo en pantallas anchas y debajo en el móvil. Siempre en oscuro, como el visor. */
+.panel {
+  flex: none; width: 236px; padding: 18px; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 26px;
+  background: #0b0d0e; color: #e8ecee; border-left: 1px solid #22292d;
+}
+.panel h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; }
+.panel p { margin: 0; font-size: 13px; }
+.panel .panel-hint { color: #9aa6ad; }
+.panel .panel-error { color: #f08a80; }
+.panel .panel-error:not(:empty) { margin-top: 8px; }
+.pad { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px; }
+.pad-btn {
+  aspect-ratio: 1; padding: 0; display: grid; place-items: center;
+  border: 1px solid #2c3439; border-radius: 10px; background: #1a2024; color: #e8ecee; cursor: pointer;
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.pad-btn:hover { border-color: #9aa6ad; }
+.pad-btn:focus-visible { outline: 2px solid #3fb68f; outline-offset: 2px; }
+.pad-btn.active, .pad-btn:active { background: #3fb68f; border-color: #3fb68f; color: #06231a; }
+.pad-btn svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.sd { display: flex; flex-direction: column; gap: 6px; font-variant-numeric: tabular-nums; }
+.panel .sd-free { font-size: 20px; font-weight: 600; line-height: 1.2; }
+.bar { height: 6px; border-radius: 3px; background: #2c3439; overflow: hidden; margin: 2px 0; }
+.bar span { display: block; height: 100%; background: #3fb68f; }
+.bar.low span { background: #f3bd62; }
+.panel .warn { color: #f3bd62; }
 
 /* ---- diálogos ---- */
 dialog {
@@ -180,6 +213,20 @@ dialog::backdrop { background: rgba(0,0,0,.55); }
   .actions { gap: 2px; }
   .actions .btn { padding: 0 10px; }
   .home { padding: 12px; }
+}
+
+@media (hover: none) { .keys-hint { display: none; } }
+
+@media (max-width: 760px) and (orientation: portrait) {
+  .viewer-bar .fullscreen { display: none; } /* ya está en los controles del propio vídeo */
+  .viewer-body { flex-direction: column; }
+  .viewer-stage { flex: none; aspect-ratio: 16 / 9; }
+  .panel {
+    flex: 1; width: auto; border-left: 0; border-top: 1px solid #22292d;
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+  .pad { max-width: 230px; margin-inline: auto; }
+  .panel section:first-child .panel-hint { text-align: center; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

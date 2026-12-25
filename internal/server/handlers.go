@@ -13,6 +13,7 @@ import (
 
 	"github.com/lucas-maceda/picameras/internal/auth"
 	"github.com/lucas-maceda/picameras/internal/camera"
+	"github.com/lucas-maceda/picameras/internal/foscam"
 	"github.com/lucas-maceda/picameras/internal/store"
 )
 
@@ -165,13 +166,15 @@ type cameraView struct {
 	Username    string `json:"username,omitempty"`
 	HasPassword bool   `json:"hasPassword"`
 	HasSub      bool   `json:"hasSub"`
+	Controls    bool   `json:"controls"`
 }
 
 func view(c store.Camera) cameraView {
 	return cameraView{
 		ID: c.ID, Name: c.Name, Site: c.Site, Kind: c.Kind, Host: c.Host, Port: c.Port, Path: c.Path,
 		SubPath: c.SubPath, Username: c.Username, HasPassword: c.PasswordEnc != "",
-		HasSub: c.SubPath != "" || c.Kind == camera.KindYiHack,
+		HasSub:   c.SubPath != "" || c.Kind == camera.KindYiHack,
+		Controls: foscam.Supports(c),
 	}
 }
 

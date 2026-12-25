@@ -186,16 +186,44 @@ function renderHome() {
     view.replaceChildren(el('div', {class: 'home'}, sections));
 }
 
+// ---- tarjeta SD ----
+
+// Los fabricantes venden las tarjetas en GB decimales: así «31 GB» se reconoce como la de 32.
+function size(bytes) {
+    const [n, unit] = bytes >= 1e9 ? [bytes / 1e9, 'GB'] : [bytes / 1e6, 'MB'];
+    return `${n.toLocaleString('es', {maximumFractionDigits: n < 10 ? 1 : 0})} ${unit}`;
+}
+
+const hasSize = (sd) => sd.state === 'ok' || sd.state === 'readonly';
+const almostFull = (sd) => hasSize(sd) && sd.free < sd.total * 0.05;
+
+function sdShort(sd) {
+    if (sd.state === 'none') return 'Sin SD';
+    return hasSize(sd) ? `SD: ${size(sd.free)} libres` : '';
+}
+
+function getStatus(cam) { return api('GET', `/api/cameras/${encodeURIComponent(cam.id)}/status`); }
+
 function tile(cam) {
     const player = document.createElement('cam-video');
     player.src = liveURL(cam, cam.hasSub ? 'sub' : 'main');
-    return el('button', {type: 'button', class: 'tile', 'aria-label': `Ver ${cam.name} en grande`, onclick: () => openViewer(cam)},
-        player, el('span', {class: 'tile-label'}, cam.name));
+    const sd = el('span', {class: 'tile-sd'});
+    const btn = el('button', {type: 'button', class: 'tile', 'aria-label': `Ver ${cam.name} en grande`, onclick: () => openViewer(cam)},
+        player, el('span', {class: 'tile-label'}, el('span', {class: 'tile-name'}, cam.name), sd));
+    if (cam.controls) {
+        getStatus(cam).then((st) => {
+            sd.textContent = sdShort(st.sd);
+            sd.classList.toggle('low', almostFull(st.sd));
+            if (sd.textContent) btn.setAttribute('aria-label', `Ver ${cam.name} en grande. ${sd.textContent}`);
+        }).catch(() => { /* en el mosaico no molesta: el motivo sale al abrir la cámara */ });
+    }
+    return btn;
 }
 
 // ---- vista de una cámara ----
 
 let viewerEl = null;
+let viewerCleanup = null;
 
 function openViewer(cam) {
     stopViewer();
@@ -207,9 +235,9 @@ function openViewer(cam) {
         el('div', {class: 'viewer-bar'},
             el('span', {class: 'title'}, `${cam.name} · ${cam.site}`),
             el('button', {class: 'btn', onclick: () => { const c = cam; stopViewer(); openCameraForm(c); }}, 'Editar'),
-            el('button', {class: 'btn', onclick: () => player.video?.requestFullscreen?.()}, 'Pantalla completa'),
+            el('button', {class: 'btn fullscreen', onclick: () => player.video?.requestFullscreen?.()}, 'Pantalla completa'),
             el('button', {class: 'btn', onclick: stopViewer, 'aria-label': 'Cerrar'}, 'Cerrar')),
-        el('div', {class: 'viewer-stage'}, player));
+        el('div', {class: 'viewer-body'}, el('div', {class: 'viewer-stage'}, player), cam.controls ? controlPanel(cam) : null));
     document.body.append(viewerEl);
     document.addEventListener('keydown', escCloses);
 }
@@ -218,9 +246,143 @@ function escCloses(ev) { if (ev.key === 'Escape') stopViewer(); }
 
 function stopViewer() {
     if (!viewerEl) return;
+    viewerCleanup?.();
+    viewerCleanup = null;
     viewerEl.remove();
     viewerEl = null;
     document.removeEventListener('keydown', escCloses);
+}
+
+// ---- mandos ----
+
+const directions = [
+    ['up-left', 'Arriba a la izquierda', -45], ['up', 'Arriba', 0], ['up-right', 'Arriba a la derecha', 45],
+    ['left', 'Izquierda', -90], ['center', 'Centrar', null], ['right', 'Derecha', 90],
+    ['down-left', 'Abajo a la izquierda', -135], ['down', 'Abajo', 180], ['down-right', 'Abajo a la derecha', 135],
+];
+const arrowKeys = {ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right'};
+
+function icon(angle) {
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    const path = document.createElementNS(ns, 'path');
+    path.setAttribute('d', angle === null ? 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8M12 2v3M12 19v3M2 12h3M19 12h3' : 'M12 19V5M6 11l6-6 6 6');
+    if (angle) path.setAttribute('transform', `rotate(${angle} 12 12)`);
+    svg.append(path);
+    return svg;
+}
+
+function controlPanel(cam) {
+    const status = el('p', {class: 'panel-error', role: 'status'});
+    const sdBox = el('div', {class: 'sd'}, el('p', {class: 'panel-hint'}, 'Leyendo la tarjeta…'));
+    const pad = el('div', {class: 'pad', role: 'group', 'aria-label': `Mover ${cam.name}`});
+    const buttons = {};
+    let current = null;
+    let renew = 0;
+    let queue = Promise.resolve();
+
+    // En fila, para que un «para» nunca adelante a su «muévete».
+    const send = (action) => {
+        queue = queue.then(() => api('POST', `/api/cameras/${encodeURIComponent(cam.id)}/ptz`, {action}))
+            .then(() => { status.textContent = ''; }, (e) => { status.textContent = e.message; });
+        return queue;
+    };
+    const stop = () => {
+        if (!current) return;
+        buttons[current].classList.remove('active');
+        clearInterval(renew);
+        current = null;
+        send('stop');
+    };
+    const start = (action) => {
+        if (current === action) return;
+        stop();
+        current = action;
+        buttons[action].classList.add('active');
+        send(action);
+        // El servidor para la cámara a los 8 s si nadie renueva la orden.
+        renew = setInterval(() => send(action), 4000);
+    };
+
+    for (const [action, label, angle] of directions) {
+        const b = el('button', {type: 'button', class: 'pad-btn', 'aria-label': label, title: label}, icon(angle));
+        buttons[action] = b;
+        if (action === 'center') {
+            b.addEventListener('click', () => { stop(); send('center'); });
+        } else {
+            b.addEventListener('pointerdown', (ev) => {
+                if (ev.button !== 0) return;
+                b.setPointerCapture(ev.pointerId);
+                start(action);
+            });
+            for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(t, stop);
+            b.addEventListener('contextmenu', (ev) => ev.preventDefault());
+            // Intro, espacio o un lector de pantalla: un toque corto.
+            b.addEventListener('click', (ev) => {
+                if (ev.detail !== 0) return;
+                start(action);
+                setTimeout(stop, 400);
+            });
+        }
+        pad.append(b);
+    }
+
+    const keydown = (ev) => {
+        const action = arrowKeys[ev.key];
+        if (!action || ev.ctrlKey || ev.altKey || ev.metaKey) return;
+        ev.preventDefault();
+        ev.stopPropagation(); // que no salte el vídeo ni cambie el volumen
+        if (!ev.repeat) start(action);
+    };
+    const keyup = (ev) => { if (arrowKeys[ev.key] === current) stop(); };
+    const hidden = () => { if (document.hidden) stop(); };
+    document.addEventListener('keydown', keydown, true);
+    document.addEventListener('keyup', keyup, true);
+    document.addEventListener('visibilitychange', hidden);
+    window.addEventListener('blur', stop);
+
+    const moveSection = el('section', {}, el('h3', {}, 'Mover'), pad,
+        el('p', {class: 'panel-hint'}, 'Mantén pulsada una flecha', el('span', {class: 'keys-hint'}, ' o usa las del teclado'), '.'), status);
+    const refresh = async () => {
+        try {
+            const st = await getStatus(cam);
+            moveSection.hidden = !st.ptz;
+            sdBox.replaceChildren(...sdDetails(st));
+        } catch (e) {
+            sdBox.replaceChildren(el('p', {class: 'panel-error'}, e.message));
+        }
+    };
+    refresh();
+    const poll = setInterval(refresh, 60000);
+
+    viewerCleanup = () => {
+        stop();
+        clearInterval(poll);
+        document.removeEventListener('keydown', keydown, true);
+        document.removeEventListener('keyup', keyup, true);
+        document.removeEventListener('visibilitychange', hidden);
+        window.removeEventListener('blur', stop);
+    };
+    return el('aside', {class: 'panel', 'aria-label': 'Mandos de la cámara'}, moveSection,
+        el('section', {}, el('h3', {}, 'Tarjeta SD'), sdBox));
+}
+
+function sdDetails({sd, recording}) {
+    const rec = el('p', {class: 'panel-hint'}, recording ? 'La cámara está grabando.' : 'La cámara no está grabando ahora.');
+    if (sd.state === 'none') return [el('p', {}, 'No hay tarjeta.'), rec];
+    if (!hasSize(sd)) return [el('p', {}, 'La cámara no dice cuánto espacio tiene.'), rec];
+    const fill = el('span');
+    fill.style.width = `${(1 - sd.free / sd.total) * 100}%`;
+    return [
+        el('p', {class: 'sd-free'}, `${size(sd.free)} libres`),
+        el('div', {class: almostFull(sd) ? 'bar low' : 'bar', 'aria-hidden': 'true'}, fill),
+        el('p', {}, `Capacidad total: ${size(sd.total)}`),
+        almostFull(sd) ? el('p', {class: 'warn'}, 'Está casi llena.') : null,
+        sd.state === 'readonly' ? el('p', {class: 'warn'}, 'Está protegida contra escritura.') : null,
+        rec,
+    ].filter(Boolean);
 }
 
 // ---- buscar cámaras ----

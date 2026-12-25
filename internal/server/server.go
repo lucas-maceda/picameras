@@ -59,17 +59,25 @@ type Server struct {
 	setupCode string
 
 	discoverMu sync.Mutex
+
+	ctl       Controller
+	ptzMaxRun time.Duration
+	ptzMu     sync.Mutex
+	ptzs      map[string]*ptzState
 }
 
 // New crea el servidor. Si no hay usuarios, genera el código de configuración inicial.
-func New(st *store.Store, eng Engine, disc Discoverer, log *slog.Logger) (*Server, error) {
+func New(st *store.Store, eng Engine, disc Discoverer, ctl Controller, log *slog.Logger) (*Server, error) {
 	s := &Server{
-		st:       st,
-		eng:      eng,
-		discover: disc,
-		log:      log,
-		sessions: auth.NewSessions(sessionTTL),
-		limiter:  auth.NewLimiter(5, 15*time.Minute, 15*time.Minute),
+		st:        st,
+		eng:       eng,
+		discover:  disc,
+		log:       log,
+		sessions:  auth.NewSessions(sessionTTL),
+		limiter:   auth.NewLimiter(5, 15*time.Minute, 15*time.Minute),
+		ctl:       ctl,
+		ptzMaxRun: ptzMaxRun,
+		ptzs:      map[string]*ptzState{},
 	}
 	if !st.HasUsers() {
 		s.setupCode = auth.NewSetupCode()
@@ -142,6 +150,8 @@ func (s *Server) Handler() http.Handler {
 	mux.Handle("DELETE /api/cameras/{id}", s.requireAuth(http.HandlerFunc(s.handleDeleteCamera)))
 	mux.Handle("POST /api/cameras/test", s.requireAuth(http.HandlerFunc(s.handleTestCamera)))
 	mux.Handle("GET /api/cameras/{id}/live", s.requireAuth(http.HandlerFunc(s.handleLive)))
+	mux.Handle("GET /api/cameras/{id}/status", s.requireAuth(http.HandlerFunc(s.handleStatus)))
+	mux.Handle("POST /api/cameras/{id}/ptz", s.requireAuth(http.HandlerFunc(s.handlePTZ)))
 	mux.Handle("POST /api/discover", s.requireAuth(http.HandlerFunc(s.handleDiscover)))
 
 	// Cualquier otra ruta de la API no existe.

@@ -90,6 +90,10 @@ PiCameras, y las vulnerabilidades del firmware de las propias cámaras. Para lo 
 - Las sesiones viven en memoria: al reiniciar PiCameras hay que volver a entrar.
 - Lo que viaja entre PiCameras y una cámara (RTSP) suele ir sin cifrar, porque así lo hacen casi todas las
   cámaras. Por eso entre sitios distintos se va por Tailscale o WireGuard, nunca abriendo puertos.
+- Los mandos de las Foscam (movimiento y tarjeta SD) llevan la contraseña de la cámara en cada petición, porque su
+  API es así. Solo se usan por HTTPS: si la cámara no lo ofrece, se queda sin mandos y nunca se baja a HTTP. Aun así,
+  estas cámaras no pasan de TLS 1.0 y su certificado no se puede verificar: protege de quien escucha en la red, no de
+  quien consiga suplantar a la cámara. La contraseña de cada cámara no debe repetirse en ningún otro sitio.
 
 ## Cómo se revisa
 

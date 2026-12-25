@@ -21,6 +21,7 @@ cómo informar de una vulnerabilidad están en [SECURITY.md](SECURITY.md).
 - **Te ayuda a darlas de alta:** rutas RTSP por marca y un botón *Probar* que enseña un fotograma antes de guardar.
 - **Mosaico por ubicaciones** (por ejemplo, una por cada sitio) en calidad baja y vista grande en calidad alta, en el
   navegador del PC o del móvil.
+- **Mueve las cámaras Foscam** manteniendo pulsada una flecha (o las del teclado) y enseña el espacio de su tarjeta SD.
 - **Seguro sin configurar nada:** HTTPS propio, usuario creado con un código de un solo uso, solo red local,
   límite de intentos y el motor de vídeo (go2rtc) sin un solo puerto abierto.
 
@@ -47,7 +48,7 @@ código de configuración. Para instalarlo en una Raspberry Pi como servicio, mi
 
 ```
 cmd/picameras/        el programa
-internal/             auth, camera, discover, engine (go2rtc), netguard, server (+ web/), store, tlsutil
+internal/             auth, camera, discover, engine (go2rtc), foscam (mandos y SD), netguard, server (+ web/), store, tlsutil
 deploy/               servicio de systemd
 scripts/              compilar y descargar go2rtc con su SHA-256
 docs/                 instalación, acceso remoto, investigación y diseños

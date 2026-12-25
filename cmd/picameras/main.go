@@ -23,6 +23,7 @@ import (
 
 	"github.com/lucas-maceda/picameras/internal/discover"
 	"github.com/lucas-maceda/picameras/internal/engine"
+	"github.com/lucas-maceda/picameras/internal/foscam"
 	"github.com/lucas-maceda/picameras/internal/server"
 	"github.com/lucas-maceda/picameras/internal/store"
 	"github.com/lucas-maceda/picameras/internal/tlsutil"
@@ -101,7 +102,7 @@ func serve(log *slog.Logger, dataDir, listen, go2rtcPath string) error {
 	disc := func(ctx context.Context, prefix string) (any, error) {
 		return discover.Run(ctx, discover.Options{Prefix: prefix})
 	}
-	srv, err := server.New(st, eng, disc, log)
+	srv, err := server.New(st, eng, disc, foscam.New(), log)
 	if err != nil {
 		return err
 	}

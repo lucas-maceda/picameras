@@ -46,6 +46,7 @@ type env struct {
 	srv *Server
 	h   http.Handler
 	eng *fakeEngine
+	ctl *fakeControl
 	dir string
 }
 
@@ -57,11 +58,12 @@ func newEnv(t *testing.T) *env {
 	}
 	eng := &fakeEngine{streams: map[string]string{}}
 	disc := func(context.Context, string) (any, error) { return []any{}, nil }
-	srv, err := New(st, eng, disc, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	ctl := &fakeControl{}
+	srv, err := New(st, eng, disc, ctl, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &env{t: t, srv: srv, h: srv.Handler(), eng: eng, dir: dir}
+	return &env{t: t, srv: srv, h: srv.Handler(), eng: eng, ctl: ctl, dir: dir}
 }
 
 type reqOpt func(*http.Request)
@@ -70,8 +72,8 @@ func withCookie(c string) reqOpt {
 	return func(r *http.Request) { r.AddCookie(&http.Cookie{Name: cookieName, Value: c}) }
 }
 func fromIP(ip string) reqOpt { return func(r *http.Request) { r.RemoteAddr = ip } }
-func noCSRF() reqOpt         { return func(r *http.Request) { r.Header.Del(csrfHeader) } }
-func origin(o string) reqOpt { return func(r *http.Request) { r.Header.Set("Origin", o) } }
+func noCSRF() reqOpt          { return func(r *http.Request) { r.Header.Del(csrfHeader) } }
+func origin(o string) reqOpt  { return func(r *http.Request) { r.Header.Set("Origin", o) } }
 
 func (e *env) do(method, path string, body any, opts ...reqOpt) *httptest.ResponseRecorder {
 	var rd io.Reader
@@ -121,7 +123,7 @@ func TestProtectedRoutesNeedSession(t *testing.T) {
 		{"POST", "/api/logout"}, {"POST", "/api/password"}, {"GET", "/api/meta"},
 		{"GET", "/api/cameras"}, {"POST", "/api/cameras"}, {"PUT", "/api/cameras/abc"},
 		{"DELETE", "/api/cameras/abc"}, {"POST", "/api/cameras/test"}, {"GET", "/api/cameras/abc/live"},
-		{"POST", "/api/discover"},
+		{"GET", "/api/cameras/abc/status"}, {"POST", "/api/cameras/abc/ptz"}, {"POST", "/api/discover"},
 	}
 	for _, rt := range routes {
 		for _, cookie := range []string{"", "token-inventado"} {
